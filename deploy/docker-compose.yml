@@ -56,11 +56,15 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       DEMO_DOMAIN: ${DEMO_DOMAIN:-localhost}
+      WAITLIST_DOMAIN: ${WAITLIST_DOMAIN:-waitlist.localhost}
+      WAITLIST_ALT_DOMAIN: ${WAITLIST_ALT_DOMAIN:-waitlist-alt.localhost}
+    networks: [default, web, solo-net]   # "web" is shared with the waitlist container, "solo-net" is for one further app only; update.sh creates both if they are missing
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /opt/caddy-sites:/etc/caddy/sites:ro   # create it once on the server: mkdir -p /opt/caddy-sites
       - caddy_data:/data
     depends_on:
       - app
@@ -69,3 +73,8 @@ services:
     logging: *logging
 volumes:
   caddy_data:
+networks:
+  web:
+    external: true
+  solo-net:
+    external: true

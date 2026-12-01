@@ -11,3 +11,17 @@
 	encode gzip
 	reverse_proxy demo:8000
 }
+
+# The waitlist survey (a separate project, see its own deploy notes): a second container on the shared Docker network "web".
+# WAITLIST_DOMAIN is its main name, WAITLIST_ALT_DOMAIN a second name for the same site. Both need a DNS record.
+{$WAITLIST_DOMAIN:waitlist.localhost}, {$WAITLIST_ALT_DOMAIN:waitlist-alt.localhost} {
+	encode gzip
+	request_body {
+		max_size 100KB
+	}
+	reverse_proxy waitlist:8000
+}
+
+# Further apps on this server: one file each in /opt/caddy-sites on the server (outside the repository, with its own host name), loaded with
+# `caddy reload`, which keeps the running setup if a file is broken. An empty folder is fine.
+import /etc/caddy/sites/*.caddy
