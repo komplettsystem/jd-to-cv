@@ -32,11 +32,11 @@ def vote(admin, run_id, app, winner_variant, loser_variant):
     return admin.post(f"/admin/runs/{run_id}/letter-vote", {"left": a["id"], "right": b["id"], "winner": "left"})
 
 
-def test_the_three_openings_are_different_rules_and_the_default_is_the_proof_opening():
+def test_the_three_openings_are_different_rules_and_the_default_is_the_problem_opening():
     assert set(letters.VARIANTS) == set(VARIANTS)
-    assert letters.VARIANTS["proof"] == letters.DEFAULT_RULES_RECRUITER
-    assert "Open with the method" in letters.VARIANTS["question"] and "most relevant proof" not in letters.VARIANTS["question"]
-    assert "main problem" in letters.VARIANTS["problem"] and "most relevant proof" not in letters.VARIANTS["problem"]
+    assert letters.VARIANTS["problem"] == letters.DEFAULT_RULES_RECRUITER
+    assert "Open with the method" in letters.VARIANTS["question"] and "most relevant proof" not in letters.VARIANTS["question"] and "most relevant proof" in letters.VARIANTS["proof"]
+    assert "company's problem" in letters.VARIANTS["problem"] and "most relevant proof" not in letters.VARIANTS["problem"]
     assert len(set(letters.VARIANTS.values())) == 3
 
 
@@ -47,7 +47,7 @@ def test_three_owner_drafts_are_written_each_with_its_own_rules_and_never_shown_
     made = variant_letters(app, run_id)
     assert set(made) == set(VARIANTS) and all(l["status"] == "done" and l["audience"] == "owner" for l in made.values())
     seen = webfixtures.SEEN_LETTERS[before:]
-    assert len(seen) == 3 and any("Open with the method" in t for t in seen) and any("main problem" in t for t in seen)
+    assert len(seen) == 3 and any("Open with the method" in t for t in seen) and any("company's problem" in t for t in seen)
     assert app.extensions["svc"].db.letters_for(run_id, "shared") == []
 
 

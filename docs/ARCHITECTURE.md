@@ -42,7 +42,10 @@ eval case is one trace with the model requests and tool calls under it.
   with suggested questions, never the model's own text.
 - Posting text and questions are treated as untrusted data and are wrapped in tags.
 - The cover letter is a draft written by software. Each body paragraph must cite CV lines. Code checks length,
-  banned words, "new to me" lines and citations; a visitor's draft that fails the checks is not shown.
+  banned words, "new to me" lines, lessons the CV does not state ("where I learned to") and citations; a visitor's
+  draft that fails the checks is not shown. Three more faults get one second draft but never withhold a letter: an
+  opening about the writer instead of the company's problem, a company that is never named, and an example whose
+  employer or project is never named.
   A visitor chooses only language and length from fixed lists.
 - Visitors' limits: checks per day, questions per chat, letters per report, a daily spend budget, posting length,
   a honeypot field and a minimum form time. Reports expire after the retention period and can be deleted by the visitor.

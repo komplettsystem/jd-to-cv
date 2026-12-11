@@ -327,18 +327,26 @@ class Service:
                 chunks = {i["chunk_id"]: {"id": i["chunk_id"], "section": i["section"], "text": i["evidence"]}
                           for i in items if i["chunk_id"] and i["evidence"]}
                 agents = self.backend(entry)
-                rules = (letters_mod.VARIANTS[letter["variant"]] if letter.get("variant")
-                         else self.letter_rules(self._door(run["id"])))
+                door = self._door(run["id"])
+                rules = letters_mod.VARIANTS[letter["variant"]] if letter.get("variant") else self.letter_rules(door)
+                # the owner's own rules may ask for another opening, so only the built-in ones are held to theirs
+                opening = rules in (letters_mod.default_rules(door), letters_mod.VARIANTS["problem"])
+
+                def check(paras):
+                    return letters_mod.check_letter(paras, chunks, items, company=run["company"], opening=opening)
+
                 with self.tracing.subject("match.letter", "letter", letter_id, entry, public) as trace_id:
                     self.db.update_letter(letter_id, trace_id=trace_id)  # tied at once, so a failed call is still deleted with it
                     paras = agents.letter(run["posting_text"], items, chunks, rules, self.candidate_name(run),
                                           letter["instructions"])
-                    checks = letters_mod.check_letter(paras, chunks, items)
-                    if not checks["ok"]:  # one repair round with the reasons
+                    checks = check(paras)
+                    if checks["errors"] or checks["redo"]:  # one repair round with the reasons
                         fix = (letter["instructions"] + "\nFix these problems from the last draft: "
-                               + "; ".join(checks["errors"])).strip()
-                        paras = agents.letter(run["posting_text"], items, chunks, rules, self.candidate_name(run), fix)
-                        checks = letters_mod.check_letter(paras, chunks, items)
+                               + "; ".join(checks["errors"] + checks["redo"])).strip()
+                        again = agents.letter(run["posting_text"], items, chunks, rules, self.candidate_name(run), fix)
+                        rechecked = check(again)
+                        if not checks["ok"] or (rechecked["ok"] and len(rechecked["redo"]) <= len(checks["redo"])):
+                            paras, checks = again, rechecked  # a usable draft is never traded for a worse one
                 status, error = "done", ""
                 if public and not checks["ok"]:
                     status, error = "failed", "No draft met the rules (every claim needs a CV line behind it)."

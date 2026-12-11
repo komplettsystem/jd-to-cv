@@ -90,9 +90,10 @@ def fake_llm(messages, info):
         SEEN["letter"] = ins
         SEEN_LETTERS.append(ins)
         ids = re.findall(r"^(c\d+) \|", text.split("Evidence lines you may cite:")[-1], re.M)
+        section = (re.findall(r"^c\d+ \| ([^|\n]+) \|", text.split("Evidence lines you may cite:")[-1], re.M) or [""])[0]
         body = {"paragraphs": [
             {"kind": "greeting", "text": "Dear hiring team,", "evidence_ids": []},
-            {"kind": "body", "text": "How would you decide a change is good enough to ship?", "evidence_ids": ids[:1]},
+            {"kind": "body", "text": "How would you decide a change is good enough to ship?" + (f" ({section})" if section else ""), "evidence_ids": ids[:1], "source": section},
             {"kind": "closing", "text": "I would be glad to talk." + (f" ({ids[0]})" if LEAK["on"] and ids else ""), "evidence_ids": []}]}
         if "Write in German" in text and "FAIL" in text:
             body["paragraphs"][1]["text"] = "I leverage a robust paradigm."
