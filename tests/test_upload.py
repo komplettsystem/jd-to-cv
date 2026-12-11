@@ -1,7 +1,9 @@
 """Checking a report for an uploaded CV: consent first, contact details removed, retention honoured, the CV used is the
 uploaded one, and everything goes when the report is deleted."""
 import io
+import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import cvfile
 from webfixtures import Browser, PUBLIC_POSTING, make_app, old_ts, token_of
@@ -135,6 +137,34 @@ def test_files_are_read_for_their_text_and_bad_input_is_refused_in_plain_words(t
     assert upload(b, retention="forever").status_code == 400
     assert upload(b, posting_text="short").status_code == 400
 
+
+def test_a_posting_saved_from_the_browser_with_pictures_is_read(tmp_path, monkeypatch):
+    """Chrome's "Save as PDF" of a five-page posting came to 8 MB; the server refused everything over 3 MB with a blank page (2026-12-11)."""
+    app = make_app(tmp_path, monkeypatch)
+    pdf = make_pdf([l for l in PUBLIC_POSTING.replace("(", "").replace(")", "").splitlines() if l.strip()])
+    body, tail = pdf.rsplit(b"xref\n0", 1)          # padding as a comment before the xref table, whose address is then moved along
+    pad = b"%" + b"x" * 8_000_000 + b"\n"
+    start = len(body)
+    big = body + pad + b"xref\n0" + tail.replace(f"startxref\n{start}".encode(), f"startxref\n{start + len(pad)}".encode())
+    assert len(big) > 8_000_000
+    r = upload(Browser(app), posting_text="", posting_file=(io.BytesIO(big), "posting.pdf"))
+    assert r.status_code == 302
+
+
+def test_a_file_over_the_limit_gets_a_message_and_never_a_blank_page(tmp_path, monkeypatch):
+    app = make_app(tmp_path, monkeypatch)
+    b = Browser(app)
+    r = upload(b, cv_text="", cv_file=(io.BytesIO(b"x" * (cvfile.MAX_BYTES + 1)), "cv.pdf"))
+    assert r.status_code == 400 and b"larger than 10 MB" in r.data
+    r = upload(b, cv_text="", cv_file=(io.BytesIO(b"x" * (app.config["MAX_CONTENT_LENGTH"] + 1)), "cv.pdf"))
+    assert r.status_code == 413 and b"up to 10 MB" in r.data
+
+
+def test_the_three_size_limits_agree(tmp_path, monkeypatch):
+    """The proxy must let through what the app accepts, and the app two files of the largest size, or visitors see the proxy's blank page."""
+    app = make_app(tmp_path, monkeypatch)
+    caddy = int(re.search(r"max_size (\d+)MB", (Path(__file__).parent.parent / "deploy/Caddyfile").read_text()).group(1)) * 1_000_000
+    assert caddy > app.config["MAX_CONTENT_LENGTH"] > 2 * cvfile.MAX_BYTES
 
 def test_uploads_share_the_daily_limit_and_leave_the_owners_own_checks_alone(tmp_path, monkeypatch):
     app = make_app(tmp_path, monkeypatch)

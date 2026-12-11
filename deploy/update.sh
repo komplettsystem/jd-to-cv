@@ -13,4 +13,10 @@ mkdir -p /opt/caddy-sites
 docker compose --env-file /opt/reverse-apply/state/.env build --pull
 docker compose --env-file /opt/reverse-apply/state/.env pull caddy
 docker compose --env-file /opt/reverse-apply/state/.env up -d
+# A deploy replaces the app folder, but a running Caddy keeps the old Caddyfile (a mounted file stays the one it was at start), and "up -d" does not
+# notice. Restart Caddy when the two differ; the other apps' sites are away for a second or two.
+if ! docker compose --env-file /opt/reverse-apply/state/.env exec -T caddy cat /etc/caddy/Caddyfile </dev/null | cmp -s - Caddyfile; then
+  echo "Caddyfile changed: restarting Caddy"
+  docker compose --env-file /opt/reverse-apply/state/.env restart caddy
+fi
 docker image prune -f >/dev/null

@@ -5,7 +5,7 @@ addresses and phone numbers replaced, because the report does not need them."""
 import io
 import re
 
-MAX_BYTES = 2_000_000
+MAX_BYTES = 10_000_000    # a posting saved from the browser with its pictures easily reaches 8 MB; app.py and deploy/Caddyfile must allow two such files
 MAX_PAGES = 12
 MAX_TEXT = 60_000          # characters read from a file or taken from the form, before any pattern runs
 MAX_NAME = 200

@@ -13,6 +13,7 @@ from flask import Flask, abort, render_template, request, session
 from jinja2 import Undefined
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+import cvfile
 import cvpdf
 from config import Settings
 from db import DB
@@ -52,7 +53,7 @@ def create_app(settings=None):
     settings = settings or Settings.from_env()
     Path(settings.data_dir).mkdir(parents=True, exist_ok=True)
     app = Flask(__name__, template_folder=str(HERE / "templates"), static_folder=str(HERE / "static"))
-    app.config["MAX_CONTENT_LENGTH"] = 3_000_000
+    app.config["MAX_CONTENT_LENGTH"] = 2 * cvfile.MAX_BYTES + 1_000_000   # one form can carry a CV file and a posting file; deploy/Caddyfile allows a little more
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SECURE"] = settings.cookie_secure
@@ -155,11 +156,12 @@ def create_app(settings=None):
 
     @app.errorhandler(403)
     @app.errorhandler(404)
+    @app.errorhandler(413)
     @app.errorhandler(429)
     @app.errorhandler(500)
     def error(e):
         code = getattr(e, "code", 500)
-        return render_template("error.html", code=code, message=getattr(e, "description", "")), code
+        return render_template("error.html", code=code, max_file_mb=cvfile.MAX_BYTES // 1_000_000, message=getattr(e, "description", "")), code
 
     return app
 
